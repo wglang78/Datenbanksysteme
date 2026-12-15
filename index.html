@@ -21,6 +21,9 @@ img{max-width:100%}
 /* ---------- Seitenleiste ---------- */
 #side{position:fixed;left:0;top:0;bottom:0;width:var(--side);background:var(--navy3);display:flex;flex-direction:column;align-items:center;padding:10px 0 calc(10px + env(safe-area-inset-bottom));gap:6px;z-index:70;overflow-y:auto;overflow-x:visible;scrollbar-width:none}
 #side::-webkit-scrollbar{display:none}
+#sideNav{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;align-items:center;padding:3px 0;scrollbar-width:thin;scrollbar-color:#34446b transparent;width:100%}
+#side{overflow:hidden}
+#saveBtn{flex:none;margin-top:4px}
 .sbtn{position:relative;width:42px;height:42px;min-height:42px;border-radius:50%;border:2px solid #34446b;background:var(--navy2);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;transition:transform .15s,background .15s}
 .sbtn:hover{transform:scale(1.08)}
 .sbtn.aktiv{border-color:var(--gelb);box-shadow:0 0 0 3px rgba(255,210,63,.35)}
@@ -142,6 +145,8 @@ body.rolle-technik .zusatzBox[data-rolle=analyse]{display:none}
 .testErg{margin-top:12px;border-radius:10px;font-size:16px}.testErg:empty{display:none}
 .testErg.gut{background:#e7f8ef;padding:12px}.testErg.schlecht{background:#fdecee;padding:12px}.testErg.info{background:#fff6d6;padding:12px}
 .klein{font-size:14px;color:#5b6170}
+.quelle{background:#e8f1ff;border:2px solid #4C7BD9;border-radius:12px;padding:10px 14px;margin:6px 0 10px;line-height:1.6}
+.quelle .btn{margin-top:6px}
 .aFrage table{font-weight:400}
 .csvBox{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#0e1830;color:#dfe7ff;border-radius:8px;padding:10px 12px;white-space:pre;overflow-x:auto;margin:8px 0 2px}
 @media (max-width:700px){.wissenGrid{grid-template-columns:1fr}.zuo select{min-width:110px}}
@@ -254,6 +259,9 @@ body.rolle-technik .zusatzBox[data-rolle=analyse]{display:none}
   .rollen{grid-template-columns:1fr}
   #hero{min-height:280px}
 }
+
+@media (max-height:860px){.sbtn{width:36px;height:36px;min-height:36px;font-size:13px}#sideNav{gap:4px}#sideAvatar{width:38px;height:38px;min-height:38px;margin:0 0 2px}.sbtn.save{width:44px;height:42px;min-height:42px}}
+@media (max-height:720px){#side{padding-top:6px;gap:3px}.sbtn{width:30px;height:30px;min-height:30px;font-size:12px;border-width:1.5px}#sideNav{gap:3px}#sideAvatar{width:32px;height:32px;min-height:32px}.sbtn.menu{height:30px;min-height:30px;font-size:18px}.sbtn.save{width:40px;height:38px;min-height:38px;font-size:10px}.sdiv{margin:0}}
 </style>
 </head>
 <body>
@@ -262,8 +270,7 @@ body.rolle-technik .zusatzBox[data-rolle=analyse]{display:none}
   <button class="sbtn menu" id="menuBtn" data-tip="Quick Guide">☰</button>
   <div id="sideAvatar" class="leer" data-tip="Rolle wählen" role="button" tabindex="0">?</div>
   <div class="sdiv"></div>
-  <div id="sideNav" style="display:flex;flex-direction:column;gap:6px;align-items:center"></div>
-  <div class="sspacer"></div>
+  <div id="sideNav"></div>
   <button class="sbtn save" id="saveBtn" data-tip="Spielstand sichern">💾<span>Sichern</span></button>
 </nav>
 <div id="tip"></div>
@@ -525,7 +532,7 @@ function baueStart(){
     </div>
   </div>
 
-  <div class="dash">
+  <div class="dash" id="rekonstruktion">
     <h2>🎬 Rekonstruktion: Wie die Daten nach außen gelangten</h2>
     <canvas id="startCanvas" width="1000" height="440" aria-label="Animation des Datenabflusses"></canvas>
     <div class="ctrl">
@@ -607,15 +614,15 @@ function baueStationen(){
       <div class="sprech"><img src="${IMG.emil}" alt="Emil"><div class="bubble"><b>Emil fragt:</b> ${esc(st.emil)}</div></div>
       <div class="sprech gegner"><span class="gbild">${gegnerBild(st.wer,"sicher")}</span><div class="bubble"><b>${GEGNER[st.wer].name} behauptet:</b> „${esc(st.behauptung)}“</div></div>
     </div>
-    <div class="karte abschnitt" id="s${n}-wissen"><h2><span class="num">2</span>Wissen</h2><div class="folgt">📘 Erklärung, Animation im Dashboard-Stil und Merkkasten (Lückentext) folgen in Etappe ${n<=3?2:3}.</div></div>
+    <div class="karte abschnitt" id="s${n}-wissen"><h2><span class="num">2</span>Wissen</h2><div class="folgt">🚧 Diese Spur wird gerade vorbereitet. Schau bald wieder rein – dann findest du hier Erklärung, Animation und Merkkasten.</div></div>
     <div class="karte abschnitt" id="s${n}-auftraege"><h2><span class="num">3</span>Arbeitsaufträge</h2>
       <div class="sprech rollenauftrag"></div>
       ${(()=>{ const w=werkFuerSpur(n); return w?`<div class="werkHinweis" data-werk="${w.id}">🛠 <b>Access-Werkstatt · ${w.id}: ${w.titel}</b><br>Baue diesen Teil der Fall-Datenbank in Access nach. <a href="#">Zum Bauabschnitt →</a></div>`:""; })()}
-      <div class="folgt">✏️ Aufwärmen, „Übung macht den Meister“, Fall-Aufgabe und Rollen-Zusatz folgen in Etappe ${n<=3?2:3}.</div>
+      <div class="folgt">🚧 Die Aufgaben dieser Spur werden gerade vorbereitet.</div>
       <div class="karte" id="s${n}-abkarte" style="margin-bottom:0"><h3 style="margin-top:0">📄 Arbeitsblatt ${ab.nr} · ${esc(ab.titel)}</h3>
         <p class="klein" style="margin:0 0 4px">Ein Arbeitsblatt gehört zu zwei Spuren und ist die Hausaufgabe.</p><ol style="margin:0;padding-left:20px"><li>S. 1 – Einstieg, Laufzettel für die Plattform, Rückspiegel</li><li>S. 2 – Wissen mit Notizen und Merkkasten</li><li>S. 3 – Übung macht den Meister (dieselben Aufgaben wie digital)</li><li>S. 4 – Fall-Seite und Selbstcheck</li></ol></div>
     </div>
-    <div class="karte abschnitt" id="s${n}-test"><h2><span class="num">4</span><span class="testtitel">Test zur Sicherung</span></h2><div class="folgt">✅ ${n===N?5:4} Testfragen (bestanden ab 75 %) folgen in Etappe ${n<=3?2:3}.</div></div>`;
+    <div class="karte abschnitt" id="s${n}-test"><h2><span class="num">4</span><span class="testtitel">Test zur Sicherung</span></h2><div class="folgt">🚧 Der Test dieser Spur wird gerade vorbereitet.</div></div>`;
     $("#main").appendChild(p);
     fuelleStation(n,p);
     $(".abschild",p).onclick=()=>zeige("s"+n,"s"+n+"-abkarte");
@@ -641,7 +648,7 @@ function aktualisiereStationen(){
 function baueProjekt(){
   const p=document.createElement("section"); p.className="seite"; p.id="p-projekt";
   p.innerHTML=`<div class="skopf" style="min-height:0"><div class="stempel">${FALL.kurz}</div><span class="plakette" style="margin:0">★ SONDERKOMMISSION</span><div><span class="streifen">Sonderkommission</span></div><div class="thema">Drei Projekte: Erklärvideo · Präsentation · Forms-Quiz</div></div>
-  <div class="karte"><div class="folgt">🎬 Projekte, Themenkarten, Checklisten, Bewertungsraster und Export folgen in Etappe 4.</div></div>`;
+  <div class="karte"><div class="folgt">🚧 Die Projekte der Sonderkommission werden gerade vorbereitet. Schau bald wieder rein.</div></div>`;
   $("#main").appendChild(p);
 }
 
@@ -730,6 +737,7 @@ const startAnim = (()=>{
   function setBereit(){ bereit=true; if(!ctx) init(); if(erpImg.complete) zeichne(); else erpImg.onload=zeichne; }
   return {zeichne, cmd, stopp, setBereit, _t:()=>t, _setT:v=>{t=v;zeichne();}};
 })();
+function zurRekonstruktion(){ zeige('home','rekonstruktion'); setTimeout(()=>startAnim.cmd('play'),500); toast('Achte auf die leuchtenden Wertschilder unter der Animation. Zurück geht es über die 1 links.'); }
 function stoppeAnimationen(){ startAnim.stopp(); ANIMS.forEach(A=>A.stopp()); }
 
 /* ================= Aufgaben-Engine ================= */
@@ -872,7 +880,7 @@ function fuelleStation(n,p){
   // 3 Arbeitsaufträge
   const auf=$(`#s${n}-auftraege`,p); const folgt=$(".folgt",auf);
   folgt.outerHTML = `
-   <h3>🪞 Aufwärmen</h3><div class="klein" style="margin-top:-6px;margin-bottom:6px">${I.aufwaermenInfo||"Wiederholung aus früheren Spuren"}</div>${I.aufwaermen.map((a,i)=>aufgabeHTML(a,`w${n}_${i}`)).join("")}
+   <h3>🪞 Aufwärmen</h3>${I.aufwaermenInfo||`<div class="quelle">📍 Wiederholung aus früheren Spuren</div>`}${I.aufwaermen.map((a,i)=>aufgabeHTML(a,`w${n}_${i}`)).join("")}
    <h3>💪 Übung macht den Meister</h3>${I.uebungen.map((a,i)=>aufgabeHTML(Object.assign({titel:`Übung ${i+1}`},a),`u${n}_${i}`)).join("")}
    <div class="fallAufgabe"><h3 class="fallTitel">🔎 Fall-Aufgabe</h3><div class="klein">${I.fallInfo||""}</div>${I.fall.map((a,i)=>aufgabeHTML(a,`f${n}_${i}`)).join("")}
      <div class="fallReaktion" id="reakt${n}"></div></div>
@@ -923,10 +931,10 @@ INHALT[1] = {
   merk:{frage:"Fülle die Lücken aus. Groß- und Kleinschreibung ist egal.",
     text:"Ein Datenbanksystem besteht aus der [[Datenbank|DB]] und dem [[DBMS|Datenbankmanagementsystem]]. Daten fließen von der [[Eingabe]] über die [[Speicherung]] und die [[Auswertung]] bis zur [[Ausgabe]]. Ein Export ist eine [[Kopie]] von Daten – die Datenbank selbst bleibt dabei erhalten.",
     loesung:"Datenbank · DBMS · Eingabe · Speicherung · Auswertung · Ausgabe · Kopie"},
-  aufwaermenInfo:"Erinnerst du dich an die Rekonstruktion auf der Startseite?",
+  aufwaermenInfo:`<div class="quelle">📍 <b>Hier findest du die Antworten:</b> in der <b>Rekonstruktion auf der Startseite</b>. Spiel sie ab (▶) und lies die leuchtenden <b>Wertschilder unter der Animation</b> ab, z. B. „Datensätze: …“ und „Exportdatei: … Zeilen“.<br><button class="btn acc" onclick="zurRekonstruktion()">🎬 Zur Rekonstruktion</button> <span class="klein">Zurück kommst du über die <b>1</b> in der Leiste links.</span></div>`,
   aufwaermen:[
-    {typ:"zahl",frage:"Wie viele Datensätze enthält die Tabelle tblKunden?",wert:40,tol:0,loesung:"Die Tabelle tblKunden enthält 40 Datensätze – das zeigt das Wertschild „Datensätze: 40“ in der Rekonstruktion."},
-    {typ:"zahl",frage:"Wie viele Zeilen hat die gestohlene Exportdatei?",wert:22,tol:0,loesung:"Die Exportdatei newsletter_export.csv hat 22 Zeilen."}],
+    {typ:"zahl",frage:"Wie viele Datensätze enthält die Tabelle tblKunden?",wert:40,tol:0,tipp:"Schau in der Rekonstruktion auf das erste Wertschild „Datensätze: …“ – oder zähl die Kästchen im linken Feld.",loesung:"Die Tabelle tblKunden enthält 40 Datensätze – das zeigt das Wertschild „Datensätze: 40“ in der Rekonstruktion."},
+    {typ:"zahl",frage:"Wie viele Zeilen hat die gestohlene Exportdatei?",wert:22,tol:0,tipp:"Schau in der Rekonstruktion auf das Wertschild „Exportdatei: … Zeilen“ oder auf die Datei newsletter_export.csv im mittleren Feld.",loesung:"Die Exportdatei newsletter_export.csv hat 22 Zeilen."}],
   uebungen:[
     {typ:"zuordnung",frage:"Ordne jeden Vorgang im Shop einer Stufe zu.",optionen:["Eingabe","Speicherung","Auswertung","Ausgabe"],
      zeilen:[["a) Eine Kundin tippt ihre Adresse ins Bestellformular.","Eingabe"],["b) Die neue Adresse wird in tblKunden abgelegt.","Speicherung"],["c) Der Shop sucht alle Kunden, die den Newsletter bekommen.","Auswertung"],["d) Eine Rechnung wird gedruckt.","Ausgabe"],["e) Die Newsletter-Liste wird als Datei exportiert.","Ausgabe"],["f) Der Shop zählt, wie viele Kunden aus Regensburg kommen.","Auswertung"]],
@@ -938,8 +946,9 @@ INHALT[1] = {
      loesung:"Das DBMS (Datenbankmanagementsystem) ist das Verwaltungsprogramm, z. B. Microsoft Access. Die Daten selbst sind die Datenbank."},
     {typ:"mc",frage:"Welche Aufgabe gehört <b>nicht</b> zu einem Datenbanksystem?",optionen:["Daten dauerhaft speichern","Daten vor Unbefugten schützen","Fotos für den Shop bearbeiten","mehreren Personen gleichzeitig Zugriff geben"],richtig:2,
      loesung:"Fotos bearbeitet man mit einem Bildbearbeitungsprogramm. Speichern, Schützen und gleichzeitiger Zugriff sind typische Aufgaben eines DBS."},
-    {typ:"luecke",frage:"Einsatzgebiete: Ergänze passende Beispiele.",text:"In einer Schule speichert die [[Schülerverwaltung|Schulverwaltung|Verwaltung|Sekretariat]] die Daten aller Schüler. In einer Bibliothek speichert die Datenbank, welches [[Buch|Medium|Bücher]] gerade ausgeliehen ist.",
-     loesung:"z. B. Schülerverwaltung · Buch"}],
+    {typ:"zuordnung",frage:"Einsatzgebiete: Welche Daten speichert die Datenbank jeweils?",optionen:["Schüler, Klassen, Noten","Bücher und Ausleihen","Patienten und Termine","Kunden und Bestellungen"],
+     zeilen:[["Schulverwaltung","Schüler, Klassen, Noten"],["Bibliothek","Bücher und Ausleihen"],["Arztpraxis","Patienten und Termine"],["Onlineshop","Kunden und Bestellungen"]],
+     loesung:"Schulverwaltung: Schüler, Klassen, Noten · Bibliothek: Bücher und Ausleihen · Arztpraxis: Patienten und Termine · Onlineshop: Kunden und Bestellungen"}],
   fallInfo:"Der Erpresser behauptet, er habe die komplette Datenbank gestohlen. Prüfe das mit dem Weg der Daten.",
   fall:[
     {typ:"mc",frage:"An welcher Stufe haben die Kundendaten den Shop verlassen?",optionen:["Eingabe – das Bestellformular wurde gehackt","Speicherung – die Tabelle tblKunden wurde gelöscht","Auswertung – eine Abfrage hat Daten verändert","Ausgabe – eine Exportdatei lag auf dem Webserver"],richtig:3,
@@ -986,7 +995,7 @@ INHALT[2] = {
   merk:{frage:"Fülle die Lücken aus.",
     text:"Eine Zeile einer Tabelle heißt [[Datensatz]], eine Spalte heißt [[Datenfeld|Feld]]. Die Überschrift einer Spalte ist der [[Feldname]], ein einzelner Wert ist der [[Feldinhalt]]. Ein Datenfeld ist [[atomar]], wenn es sich nicht weiter sinnvoll zerlegen lässt.",
     loesung:"Datensatz · Datenfeld · Feldname · Feldinhalt · atomar"},
-  aufwaermenInfo:"Wiederholung aus Spur 1",
+  aufwaermenInfo:`<div class="quelle">📍 <b>Hier findest du die Antworten:</b> in <b>Spur 1</b> im Abschnitt „Wissen“ (Tabelle „Der Weg der Daten“) und in deiner <b>Fallakte</b> (☰ links oben → Fallakte, Beweis 1).<br><button class="btn acc" onclick="zeige('s1','s1-wissen')">📘 Zu Spur 1 · Wissen</button> <button class="btn hell" onclick="oeffneGuide()">🗂️ Fallakte öffnen</button> <span class="klein">Zurück kommst du über die <b>2</b> in der Leiste links.</span></div>`,
   aufwaermen:[
     {typ:"mc",frage:"Welches Access-Objekt speichert die Daten dauerhaft?",optionen:["Formular","Tabelle","Abfrage","Bericht"],richtig:1,loesung:"Die Tabelle speichert. Formular = Eingabe, Abfrage = Auswertung, Bericht = Ausgabe."},
     {typ:"mc",frage:"Was hat der Erpresser tatsächlich erbeutet?",optionen:["die komplette Datenbank","das DBMS Microsoft Access","eine Exportdatei – eine Kopie eines Abfrageergebnisses","die Tabelle tblKunden mit allen 40 Datensätzen"],richtig:2,loesung:"Beweis 1: eine Exportdatei für den Newsletter-Versand. Die Datenbank ist unversehrt."}],
