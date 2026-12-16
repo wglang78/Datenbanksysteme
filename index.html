@@ -94,7 +94,7 @@ h1,h2,h3{line-height:1.2}
 #heroBild #startBtn{position:absolute;left:4%;top:74.4%;width:54.2%;height:14.1%;border-radius:999px;background:transparent;border:0;padding:0;animation:pulsBild 2.2s infinite;cursor:pointer}
 #heroBild #startBtn:hover,#heroBild #startBtn:focus-visible{background:rgba(255,255,255,.12);outline:3px solid #fff}
 @keyframes pulsBild{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,.55)}60%{box-shadow:0 0 0 14px rgba(255,210,63,0)}}
-.werkHinweis{background:#fff4e5;border:2px solid #E86F0C;border-radius:12px;padding:10px 14px;margin:12px 0;cursor:pointer}
+.werkHinweis{background:#fff4e5;border:2px solid #E86F0C;border-radius:12px;padding:10px 14px;margin:12px 0}
 .werkHinweis a{color:#b35204;font-weight:600}
 .werkKopf{display:flex;gap:14px;align-items:center}
 .werkId{flex:none;width:52px;height:52px;border-radius:12px;background:#a4373a;color:#fff;font-weight:900;font-size:18px;display:flex;align-items:center;justify-content:center}
@@ -431,7 +431,8 @@ const N = STATIONEN.length;
 const SKEY = "falldatenleck_datenbanken_v1";
 let S = neuerStand();
 function neuerStand(){ return {v:1, name:"", rolle:null, done:{}, neu:{}, abschnitte:{}, eingaben:{}, tests:{}, werk:{}, seite:"home"}; }
-function laden(){ try{ const t=localStorage.getItem(SKEY); if(t){ S=Object.assign(neuerStand(), JSON.parse(t)); } }catch(e){} }
+function laden(){ try{ const t=localStorage.getItem(SKEY); if(t){ S=Object.assign(neuerStand(), JSON.parse(t)); } }catch(e){} migriere(); }
+function migriere(){ if(S.werk&&S.werk.B2){ S.werk.B2a=true; S.werk.B2b=true; delete S.werk.B2; } }
 function merken(){ try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){} }
 
 /* ================= Hilfen ================= */
@@ -617,7 +618,7 @@ function baueStationen(){
     <div class="karte abschnitt" id="s${n}-wissen"><h2><span class="num">2</span>Wissen</h2><div class="folgt">🚧 Diese Spur wird gerade vorbereitet. Schau bald wieder rein – dann findest du hier Erklärung, Animation und Merkkasten.</div></div>
     <div class="karte abschnitt" id="s${n}-auftraege"><h2><span class="num">3</span>Arbeitsaufträge</h2>
       <div class="sprech rollenauftrag"></div>
-      ${(()=>{ const w=werkFuerSpur(n); return w?`<div class="werkHinweis" data-werk="${w.id}">🛠 <b>Access-Werkstatt · ${w.id}: ${w.titel}</b><br>Baue diesen Teil der Fall-Datenbank in Access nach. <a href="#">Zum Bauabschnitt →</a></div>`:""; })()}
+      ${(()=>{ const w=werkFuerSpur(n); return w?werkAuftragHTML(w):""; })()}
       <div class="folgt">🚧 Die Aufgaben dieser Spur werden gerade vorbereitet.</div>
       <div class="karte" id="s${n}-abkarte" style="margin-bottom:0"><h3 style="margin-top:0">📄 Arbeitsblatt ${ab.nr} · ${esc(ab.titel)}</h3>
         <p class="klein" style="margin:0 0 4px">Ein Arbeitsblatt gehört zu zwei Spuren und ist die Hausaufgabe.</p><ol style="margin:0;padding-left:20px"><li>S. 1 – Einstieg, Laufzettel für die Plattform, Rückspiegel</li><li>S. 2 – Wissen mit Notizen und Merkkasten</li><li>S. 3 – Übung macht den Meister (dieselben Aufgaben wie digital)</li><li>S. 4 – Fall-Seite und Selbstcheck</li></ol></div>
@@ -626,7 +627,7 @@ function baueStationen(){
     $("#main").appendChild(p);
     fuelleStation(n,p);
     $(".abschild",p).onclick=()=>zeige("s"+n,"s"+n+"-abkarte");
-    const wh=$(".werkHinweis",p); if(wh) wh.onclick=e=>{ e.preventDefault(); zeige("werkstatt","werk-"+wh.dataset.werk); };
+    const wh=$(".werkHinweis a",p); if(wh) wh.onclick=e=>{ e.preventDefault(); zeige("werkstatt","werk-"+wh.closest(".werkHinweis").dataset.werk); };
     $$(".sleiste button",p).forEach(b=>b.onclick=()=>document.getElementById(b.dataset.ziel).scrollIntoView({behavior:"smooth"}));
   });
 }
@@ -1069,6 +1070,172 @@ function zeichneZerlegen(A){
   if(A.statusEl) A.statusEl.textContent = t>=A.dauer ? "Fertig. Probiere auch die andere Variante aus!" : (t===0&&!A.laeuft?"Bereit. Drücke ▶ Abspielen.":(TX[ph]||"…"));
 }
 
+const DT = ["Kurzer Text","Zahl","Währung","Datum/Uhrzeit","Ja/Nein"];
+const FELDLISTE = `<div class="csvBox" style="white-space:normal">tblKunden (13 Felder): KdNr · Vorname · Nachname · Strasse · HausNr · PLZ · Ort · EMail · KundeSeit · Newsletter · Bestellungen · Umsatz · Offen</div>`;
+INHALT[3] = {
+  wissen:`
+  <p>Jedes Datenfeld bekommt in der Entwurfsansicht einen <b>Datentyp</b>. Er legt fest, welche Werte das Feld aufnehmen kann – und was das DBMS damit tun kann: rechnen, sortieren, Fehleingaben verhindern.</p>
+  <table class="zuo weg"><tr><th>Datentyp (Access)</th><th>Wofür?</th><th>Beispiel aus tblKunden</th></tr>
+   <tr><td><b>Kurzer Text</b></td><td>Buchstaben und Ziffern, mit denen man <b>nicht rechnet</b> (bis 255 Zeichen)</td><td>Nachname, EMail, PLZ, HausNr</td></tr>
+   <tr><td><b>Langer Text</b></td><td>längere Texte, z. B. Notizen</td><td>–</td></tr>
+   <tr><td><b>Zahl</b></td><td>Zahlen, mit denen man <b>rechnet</b> oder die man zählt</td><td>Bestellungen</td></tr>
+   <tr><td><b>Währung</b></td><td>Geldbeträge, genau gerechnet</td><td>Umsatz, Offen</td></tr>
+   <tr><td><b>Datum/Uhrzeit</b></td><td>Datums- und Zeitangaben, man kann Zeiträume berechnen</td><td>KundeSeit</td></tr>
+   <tr><td><b>Ja/Nein</b></td><td>nur zwei Zustände</td><td>Newsletter</td></tr>
+   <tr><td><b>AutoWert</b></td><td>Access zählt automatisch hoch – ideal für Kundennummern</td><td>(KdNr in neuen Datenbanken)</td></tr></table>
+  <div class="wissenGrid">
+   <div class="wKarte"><b>Rechnest du damit?</b><br>→ Zahl oder Währung</div>
+   <div class="wKarte"><b>Führende Null (04109) oder Buchstaben (17a)?</b><br>→ Kurzer Text</div>
+   <div class="wKarte"><b>Nur zwei Möglichkeiten?</b><br>→ Ja/Nein</div></div>
+  <div class="hinweis">⚠️ <b>Achtung bei Postleitzahlen:</b> Als Zahl gespeichert wird aus 04109 (Leipzig) einfach 4109 – die führende Null geht verloren. Deshalb ist die PLZ <b>Kurzer Text</b>.</div>`,
+  anim:{titel:"🎬 Animation: Was der Datentyp mit deinen Daten macht", varianten:["0️⃣ Führende Null","↕ Sortieren"], dauer:13, zeichne:zeichneDatentyp},
+  merk:{frage:"Fülle die Lücken aus.",
+    text:"Der [[Datentyp]] legt fest, welche Werte ein Datenfeld aufnehmen kann. Mit Feldern vom Typ Zahl oder [[Währung]] kann man rechnen. Die PLZ speichert man als [[Kurzer Text|Text|kurzen Text]], weil sonst die führende [[Null|0]] verloren geht. Ein Feld mit nur zwei Zuständen bekommt den Datentyp [[Ja/Nein|Ja Nein|JaNein]].",
+    loesung:"Datentyp · Währung · Kurzer Text · Null · Ja/Nein"},
+  aufwaermenInfo:`<div class="quelle">📍 <b>Hier findest du die Antworten:</b> in <b>Spur 2</b> im Abschnitt „Wissen“ (Tabelle der Begriffe und „Atomare Datenfelder“).<br><button class="btn acc" onclick="zeige('s2','s2-wissen')">📘 Zu Spur 2 · Wissen</button> <span class="klein">Zurück kommst du über die <b>3</b> in der Leiste links.</span></div>`,
+  aufwaermen:[
+    {typ:"zuordnung",frage:"Ordne zu (AB DB 2, Aufgabe 1).",optionen:["Datensatz","Datenfeld","Feldname","Feldinhalt"],
+     zeilen:[["„Regensburg“","Feldinhalt"],["die ganze Zeile 1008 · Stefan · Meier · … · Regensburg","Datensatz"],["„PLZ“ in der Kopfzeile","Feldname"],["die ganze Spalte Newsletter mit allen Werten","Datenfeld"]],
+     loesung:"Feldinhalt · Datensatz · Feldname · Datenfeld"},
+    {typ:"zuordnung",frage:"Ist das Feld atomar (AB DB 2, Aufgabe 2)?",optionen:["atomar","nicht atomar"],
+     zeilen:[["Name: „Meier, Stefan“","nicht atomar"],["PLZ: „93055“","atomar"],["Wohnort: „93055 Regensburg“","nicht atomar"],["Newsletter: „Ja“","atomar"]],
+     loesung:"„Meier, Stefan“ → Nachname · Vorname; „93055 Regensburg“ → PLZ · Ort. PLZ und Newsletter sind atomar."}],
+  uebungen:[
+    {typ:"zuordnung",frage:"Welcher Datentyp passt (AB DB 2, Aufgabe 3)?",optionen:DT,
+     zeilen:[["Vorname · Stefan","Kurzer Text"],["PLZ · 04109","Kurzer Text"],["HausNr · 17a","Kurzer Text"],["KundeSeit · 12.10.2019","Datum/Uhrzeit"],["Newsletter · Ja","Ja/Nein"],["Bestellungen · 11","Zahl"],["Umsatz · 503,60 €","Währung"]],
+     loesung:"Vorname, PLZ, HausNr: Kurzer Text · KundeSeit: Datum/Uhrzeit · Newsletter: Ja/Nein · Bestellungen: Zahl · Umsatz: Währung",tipp:"Frag dich: Rechne ich damit? Gibt es eine führende Null oder Buchstaben?"},
+    {typ:"mc",frage:"In einer Excel-Kopie steht bei Sophie Lang aus Leipzig die PLZ <b>4109</b> statt 04109 (AB DB 2, Aufgabe 4). Wie konnte das passieren?",
+     optionen:["Jemand hat sich vertippt.","Die PLZ wurde als Zahl gespeichert – dabei fällt die führende Null weg.","Leipzig hat eine vierstellige Postleitzahl.","Excel löscht immer die erste Ziffer."],richtig:1,
+     loesung:"Bei Zahlen ist eine führende Null bedeutungslos und wird weggelassen. Aus 04109 wird 4109."},
+    {typ:"mc",frage:"Wie verhindert man den Fehler mit der PLZ?",optionen:["PLZ als Zahl mit Nachkommastellen speichern","PLZ als Kurzer Text speichern","PLZ weglassen","PLZ als Währung speichern"],richtig:1,
+     loesung:"Als Kurzer Text bleibt jede Ziffer genau so erhalten, wie sie eingegeben wird."},
+    {typ:"mc",frage:"Mit welchem Datentyp kann man <b>nicht</b> rechnen?",optionen:["Zahl","Währung","Kurzer Text","Datum/Uhrzeit"],richtig:2,
+     loesung:"Kurzer Text speichert Zeichen. Mit Zahl und Währung rechnet man, mit Datum/Uhrzeit kann man Zeiträume berechnen."},
+    {typ:"text",frage:"Warum ist es sinnvoll, dass Access bei jedem Feld wissen will, ob darin Text, eine Zahl oder ein Datum steht? (AB DB 2, Einstiegsfrage)",
+     loesung:"Nur dann kann Access mit Zahlen rechnen, Datumsangaben vergleichen, richtig sortieren und falsche Eingaben (z. B. Buchstaben in einem Zahlenfeld) verhindern."}],
+  fallInfo:`Dr. Strähle behauptet, in tblKunden seien IBAN und Geburtsdatum ihres Mandanten gespeichert gewesen. Hier ist der Tabellenentwurf (AB DB 2, Aufgabe 8):${FELDLISTE}`,
+  fall:[
+    {typ:"zahl",frage:"Wie viele Felder hat die Tabelle tblKunden?",wert:13,tol:0,loesung:"13 Felder."},
+    {typ:"zuordnung",frage:"Gibt es dafür ein Feld in tblKunden?",optionen:["ja","nein"],
+     zeilen:[["IBAN (Bankverbindung)","nein"],["Geburtsdatum","nein"],["E-Mail-Adresse","ja"],["Datum, seit wann jemand Kunde ist","ja"]],
+     loesung:"Felder für IBAN und Geburtsdatum gibt es nicht. EMail und KundeSeit sind vorhanden."},
+    {typ:"mc",frage:"Das Feld KundeSeit hat den Datentyp Datum/Uhrzeit. Warum ist es trotzdem kein Geburtsdatum?",
+     optionen:["Weil es als Text gespeichert ist","Weil es speichert, seit wann jemand Kunde ist – nicht, wann er geboren wurde","Weil Datumsfelder nie Geburtstage enthalten dürfen","Weil es leer ist"],richtig:1,
+     loesung:"Der Datentyp sagt nur, welche Art von Wert gespeichert wird. Was das Datum bedeutet, steht im Feldnamen: KundeSeit."}],
+  reaktion:"Na gut – dann eben keine Bankdaten. Aber wer sagt, dass mein Mandant nicht trotzdem in dieser Datei steht?",
+  zusatz:{analyse:"Begründe: Warum speichert man die Hausnummer als Kurzer Text, obwohl meistens nur Ziffern darin stehen?",
+          analyseLsg:"Hausnummern können Buchstaben enthalten (17a, 2b). Außerdem rechnet man nie mit Hausnummern. Deshalb ist Kurzer Text der passende Datentyp.",
+          technik:"Freiwilliges Experiment: Ändere in deiner Access-Tabelle (B2a) den Datentyp von PLZ kurz auf <b>Zahl</b>, gib in der Datenblattansicht 04109 ein und schau, was passiert. Stelle danach wieder <b>Kurzer Text</b> ein und lösche den Test-Datensatz."},
+  test:[
+    {typ:"mc",frage:"Welcher Datentyp passt zum Feld Umsatz (z. B. 312,40 €)?",optionen:["Kurzer Text","Zahl","Währung","Ja/Nein"],richtig:2,loesung:"Währung – für Geldbeträge."},
+    {typ:"mc",frage:"Warum speichert man die PLZ als Kurzer Text?",optionen:["Weil man mit Postleitzahlen rechnet","Weil sonst die führende Null verloren geht","Weil Text weniger Speicher braucht","Weil Access keine fünfstelligen Zahlen kennt"],richtig:1,loesung:"Als Zahl würde aus 04109 die 4109."},
+    {typ:"zuordnung",frage:"Ordne den Datentyp zu.",optionen:DT,zeilen:[["KundeSeit","Datum/Uhrzeit"],["Newsletter","Ja/Nein"],["Bestellungen","Zahl"]],loesung:"Datum/Uhrzeit · Ja/Nein · Zahl"},
+    {typ:"mc",frage:"Welches Feld bekommt sinnvollerweise den Datentyp Ja/Nein?",optionen:["Ort","Newsletter","HausNr","Umsatz"],richtig:1,loesung:"Newsletter hat nur zwei Zustände: Ja oder Nein."}]
+};
+
+INHALT[4] = {
+  wissen:`
+  <p>In tblKunden gibt es zwei Kunden „Meier, S.“ und zwei „Krause, R.“. Würde man Kunden nur über den Namen ansprechen, wäre nicht klar, wer gemeint ist. Deshalb braucht jede Tabelle einen <b>Primärschlüssel</b>.</p>
+  <div class="wissenGrid">
+   <div class="wKarte hl"><b>Primärschlüssel</b><br>ein Feld, das jeden Datensatz <b>eindeutig</b> kennzeichnet – wie eine Ausweisnummer.</div>
+   <div class="wKarte"><b>Er muss …</b><br>eindeutig sein · darf nie leer sein · sollte sich nie ändern</div>
+   <div class="wKarte"><b>In Access</b><br>Zeile markieren → <b>Primärschlüssel</b> → Schlüssel-Symbol 🔑 erscheint. Für neue Nummern: Datentyp <b>AutoWert</b>.</div></div>
+  <table class="zuo weg"><tr><th>KdNr 🔑</th><th>Vorname</th><th>Nachname</th><th>EMail</th><th>Ort</th></tr>
+   <tr><td>1005</td><td>Lena</td><td>Hofmann</td><td>lena.hofmann@netzpost.de</td><td>Regensburg</td></tr>
+   <tr><td>1008</td><td>Stefan</td><td>Meier</td><td>stefan.meier@postfach24.de</td><td>Regensburg</td></tr>
+   <tr><td>1021</td><td>Lukas</td><td>Hofmann</td><td>lukas.hofmann@netzpost.de</td><td>Amberg</td></tr>
+   <tr><td>1033</td><td>Sabine</td><td>Meier</td><td>sabine.meier@netzpost.de</td><td>Sinzing</td></tr></table>
+  <p><b>Name als Schlüssel?</b> Nein – „Hofmann, L.“ und „Meier, S.“ gibt es doppelt. <b>Die KdNr</b> ist dagegen eindeutig.</p>
+  <div class="hinweis">💡 <b>Und die E-Mail?</b> Jede Adresse kommt in tblKunden nur einmal vor. Darum kann man über sie die Zeilen der gestohlenen Datei eindeutig einer KdNr zuordnen. Als Primärschlüssel ist sie trotzdem nicht ideal: Eine E-Mail-Adresse kann sich ändern oder fehlen.</div>`,
+  anim:{titel:"🎬 Animation: Wer ist gemeint?", varianten:["🔤 Suche nach Name","🔑 Suche nach KdNr"], dauer:10, zeichne:zeichneSchluessel},
+  merk:{frage:"Fülle die Lücken aus.",
+    text:"Ein Primärschlüssel kennzeichnet jeden Datensatz [[eindeutig]]. Er darf nie [[leer]] sein und sollte sich nie [[ändern]]. Ein Name eignet sich nicht, weil er [[mehrfach|doppelt|mehrmals]] vorkommen kann. In Access erkennt man den Primärschlüssel am [[Schlüssel|Schlüsselsymbol|Schlüssel-Symbol]].",
+    loesung:"eindeutig · leer · ändern · mehrfach · Schlüssel-Symbol"},
+  aufwaermenInfo:`<div class="quelle">📍 <b>Hier findest du die Antworten:</b> in <b>Spur 3</b> im Abschnitt „Wissen“ (Tabelle der Datentypen).<br><button class="btn acc" onclick="zeige('s3','s3-wissen')">📘 Zu Spur 3 · Wissen</button> <span class="klein">Zurück kommst du über die <b>4</b> in der Leiste links.</span></div>`,
+  aufwaermen:[
+    {typ:"mc",frage:"Welchen Datentyp bekommt die PLZ?",optionen:["Zahl","Kurzer Text","Währung","AutoWert"],richtig:1,loesung:"Kurzer Text – sonst geht die führende Null verloren."},
+    {typ:"zuordnung",frage:"Welcher Datentyp passt?",optionen:DT,zeilen:[["Offen · 129,95 €","Währung"],["HausNr · 17a","Kurzer Text"]],loesung:"Offen: Währung · HausNr: Kurzer Text"}],
+  uebungen:[
+    {typ:"mc",frage:"Welches Feld eignet sich am besten als Primärschlüssel für tblKunden (AB DB 2, Aufgabe 5)?",optionen:["Nachname","Ort","KdNr","Newsletter"],richtig:2,
+     loesung:"KdNr – eindeutig, nie leer, ändert sich nicht. Nachname und Ort kommen mehrfach vor, Newsletter hat nur zwei Werte."},
+    {typ:"zuordnung",frage:"Ein Primärschlüssel … (AB DB 2, Aufgabe 6)",optionen:["wahr","falsch"],
+     zeilen:[["ist für jeden Datensatz eindeutig.","wahr"],["darf leer bleiben.","falsch"],["sollte sich nie ändern.","wahr"],["muss immer eine Zahl sein.","falsch"]],
+     loesung:"wahr · falsch · wahr · falsch – auch ein eindeutiger Text kann Primärschlüssel sein."},
+    {typ:"mc",frage:"Welche Kunden aus der Tabelle im Abschnitt „Wissen“ kann man mit „Nachname, Initiale“ <b>nicht</b> unterscheiden (AB DB 2, Aufgabe 7a)?",
+     optionen:["Nur Lena Hofmann und Stefan Meier","Lena und Lukas Hofmann sowie Stefan und Sabine Meier","Nur Stefan und Sabine Meier","Alle vier sind eindeutig"],richtig:1,
+     loesung:"„Hofmann, L.“ steht für Lena und Lukas, „Meier, S.“ für Stefan und Sabine."},
+    {typ:"mc",frage:"Wie unterscheidet die Datenbank sie trotzdem eindeutig (AB DB 2, Aufgabe 7b)?",optionen:["über den Ort","über den Primärschlüssel KdNr","über den Newsletter","gar nicht"],richtig:1,
+     loesung:"Über die KdNr: 1005 und 1021 (Hofmann), 1008 und 1033 (Meier)."},
+    {typ:"mc",frage:"Jede E-Mail-Adresse kommt in tblKunden nur einmal vor. Warum ist sie trotzdem kein idealer Primärschlüssel?",optionen:["Weil sie zu lang ist","Weil sie sich ändern oder fehlen kann","Weil Access keine Texte als Schlüssel erlaubt","Weil sie ein @ enthält"],richtig:1,
+     loesung:"Ein Primärschlüssel darf nie leer sein und sollte sich nie ändern – eine E-Mail-Adresse kann gewechselt werden oder fehlen."}],
+  fallInfo:`In der gestohlenen Datei steht die Zeile:<div class="csvBox">Stefan;Meier;stefan.meier@postfach24.de;93055;Regensburg</div>In tblKunden gibt es zwei Kunden „Meier, S.“ – schau in die Tabelle im Abschnitt „Wissen“ (AB DB 2, Aufgabe 9).`,
+  fall:[
+    {typ:"zahl",frage:"Zu welcher KdNr gehört die Zeile?",wert:1008,tol:0,loesung:"KdNr 1008 – die E-Mail stefan.meier@postfach24.de gehört zu Stefan Meier."},
+    {typ:"mc",frage:"Welches Feld der Beute ist in tblKunden garantiert nur einmal vorhanden und hilft deshalb sicher bei der Zuordnung?",optionen:["Vorname","Nachname","EMail","Ort"],richtig:2,loesung:"Die E-Mail-Adresse – jede kommt in tblKunden nur einmal vor. Vorname, Nachname und Ort können mehrfach vorkommen (allein 13 Kunden wohnen in Regensburg)."},
+    {typ:"mc",frage:"Der IT-Dienstleister hat alle 22 E-Mail-Adressen der Beute so zugeordnet. ruediger.krause@postfach24.de war nicht darunter. Steht Herr Krause in der Datei?",
+     optionen:["Ja, Namen sind nicht eindeutig","Nein – seine eindeutige E-Mail-Adresse ist nicht unter den 22 zugeordneten","Das kann man nicht wissen"],richtig:1,
+     loesung:"Über die eindeutige E-Mail ist jede Zeile genau einer KdNr zugeordnet. Herrn Krauses Adresse fehlt – also steht er nicht in der Datei."}],
+  reaktion:"Hm … dann kam meine Phishing-Mail wohl gar nicht aus diesem Datenleck?",
+  zusatz:{analyse:"Begründe: Warum nimmt man als Primärschlüssel eine Kundennummer und nicht die Kombination aus Nachname, Vorname und Ort?",
+          analyseLsg:"Auch diese Kombination kann doppelt vorkommen (zwei Personen gleichen Namens im selben Ort) und sie ändert sich, wenn jemand umzieht oder heiratet. Eine Kundennummer ist garantiert eindeutig und bleibt immer gleich.",
+          technik:"Freiwilliges Experiment: Was passiert, wenn du in tblKunden einen Datensatz <b>ohne</b> KdNr speichern willst? Probiere es in der Datenblattansicht aus, notiere die Meldung von Access und lösche den Test-Datensatz wieder."},
+  test:[
+    {typ:"mc",frage:"Welche Eigenschaft muss ein Primärschlüssel haben?",optionen:["Er muss eine Zahl sein","Er muss für jeden Datensatz eindeutig sein","Er darf leer sein","Er muss der Nachname sein"],richtig:1,loesung:"Eindeutig – und nie leer."},
+    {typ:"mc",frage:"Woran erkennst du in der Entwurfsansicht von Access den Primärschlüssel?",optionen:["an einem Schlüssel-Symbol","an fetter Schrift","an einem roten Rahmen","an einem Sternchen"],richtig:0,loesung:"Am Schlüssel-Symbol links neben dem Feld."},
+    {typ:"zahl",frage:"Wie viele Kunden in tblKunden haben den Namen „Meier“ mit dem Vornamen-Anfang „S“?",wert:2,tol:0,loesung:"2: Stefan Meier (1008) und Sabine Meier (1033)."},
+    {typ:"mc",frage:"Welcher Datentyp eignet sich in einer neuen Datenbank für eine Kundennummer, die automatisch hochzählt?",optionen:["Kurzer Text","Ja/Nein","AutoWert","Währung"],richtig:2,loesung:"AutoWert."}]
+};
+
+/* Animation Spur 3: Datentypen */
+function zeichneDatentyp(A){
+  const ctx=A.ctx, W=A.cv.width, H=A.cv.height, t=A.t; dashGrund(ctx,W,H); let PH,TX;
+  const box=(x,y,w,h,farbe,an,titel)=>{ ctx.save(); rrect(ctx,x,y,w,h,12); ctx.fillStyle="#0b1222"; ctx.fill(); if(an){ctx.shadowColor=farbe;ctx.shadowBlur=18;} ctx.lineWidth=2; ctx.strokeStyle=an?farbe:"#2b3a60"; ctx.stroke(); ctx.restore(); ctx.fillStyle=an?farbe:"#9fb0d6"; ctx.font="bold 14px system-ui"; ctx.fillText(titel,x+14,y+24); };
+  if(A.variante===0){
+    PH=[{a:0,b:3,name:"1 · Eingabe",farbe:"#4CC9F0"},{a:3,b:8,name:"2 · Speichern",farbe:"#FFD23F"},{a:8,b:13,name:"3 · Ergebnis",farbe:"#7FE0AE"}];
+    ctx.fillStyle="#fff"; ctx.font="bold 15px system-ui"; ctx.fillText("Eingabe: PLZ von Sophie Lang, Leipzig",30,40);
+    ctx.save(); rrect(ctx,30,52,180,50,10); ctx.fillStyle="#12233f"; ctx.fill(); ctx.strokeStyle="#4CC9F0"; ctx.lineWidth=2; ctx.stroke(); ctx.restore(); ctx.fillStyle="#fff"; ctx.font="bold 26px ui-monospace,monospace"; ctx.fillText("04109",72,86);
+    box(330,40,300,120,"#FF6B6B",t>3&&t<13,"Feld PLZ · Datentyp Zahl"); box(330,190,300,120,"#7FE0AE",t>3&&t<13,"Feld PLZ · Datentyp Kurzer Text");
+    const k=Math.max(0,Math.min(1,(t-3)/2));
+    if(t>3&&t<5.5){ ctx.font="bold 26px ui-monospace,monospace"; ctx.fillStyle="#FFD23F"; const x=110+(430-110)*k; ctx.fillText("04109",x,86+(20)*k); ctx.fillText("04109",x,86+(170)*k); }
+    if(t>5.5){ ctx.font="bold 30px ui-monospace,monospace"; ctx.fillStyle="#FF6B6B"; ctx.fillText(t>6.5?" 4109":"04109",420,115); if(t>6.5){ ctx.font="bold 13px system-ui"; ctx.fillText("Die führende 0 ist weg!",420,140);} ctx.fillStyle="#7FE0AE"; ctx.font="bold 30px ui-monospace,monospace"; ctx.fillText("04109",420,265); if(t>6.5){ ctx.font="bold 13px system-ui"; ctx.fillText("Jede Ziffer bleibt erhalten.",420,290);} }
+    if(t>8){ ctx.font="bold 15px system-ui"; ctx.fillStyle="#FF6B6B"; ctx.fillText("✗ 4109 gibt es nicht – Brief kommt nie an",660,110); ctx.fillStyle="#7FE0AE"; ctx.fillText("✓ 04109 Leipzig – korrekt",660,260); }
+    TX=["Die PLZ 04109 wird eingegeben.","Sie wird gespeichert – einmal in einem Feld vom Typ Zahl, einmal als Kurzer Text.","Als Zahl ist die führende Null bedeutungslos und verschwindet. Als Kurzer Text bleibt die PLZ korrekt."];
+  } else {
+    PH=[{a:0,b:4,name:"1 · Bestellungen als Text",farbe:"#FF6B6B"},{a:4,b:8.5,name:"2 · Bestellungen als Zahl",farbe:"#4CC9F0"},{a:8.5,b:13,name:"3 · Vergleich",farbe:"#7FE0AE"}];
+    const txt=["11","12","2","5","6"], zahl=["2","5","6","11","12"];
+    box(40,30,400,270,"#FF6B6B",t<8.5||t>=8.5,"Datentyp Kurzer Text · aufsteigend sortiert"); box(540,30,400,270,"#4CC9F0",t>=4,"Datentyp Zahl · aufsteigend sortiert");
+    txt.forEach((v,i)=>{ if(t<i*0.4) return; ctx.font="bold 22px ui-monospace,monospace"; ctx.fillStyle="#fff"; ctx.fillText(v,90,85+i*42); });
+    if(t>=4) zahl.forEach((v,i)=>{ if(t<4+i*0.4) return; ctx.font="bold 22px ui-monospace,monospace"; ctx.fillStyle="#fff"; ctx.fillText(v,590,85+i*42); });
+    if(t>8.5){ ctx.font="bold 14px system-ui"; ctx.fillStyle="#FF6B6B"; ctx.fillText("✗ Text wird Zeichen für Zeichen sortiert:",170,120); ctx.fillText("„1…“ kommt vor „2…“ – darum 11 vor 2",170,142); ctx.fillStyle="#7FE0AE"; ctx.fillText("✓ Zahlen werden nach Größe sortiert",670,120); ctx.fillText("und man kann mit ihnen rechnen: Σ = 36",670,142); }
+    TX=["Als Text sortiert das DBMS Zeichen für Zeichen: 11, 12, 2, 5, 6.","Als Zahl sortiert das DBMS nach der Größe: 2, 5, 6, 11, 12.","Rechnest du damit oder sortierst du nach Größe? Dann brauchst du Zahl (oder Währung)."];
+  }
+  const ph=phasenBand(ctx,PH,t,A.dauer,W,330);
+  if(A.statusEl) A.statusEl.textContent = t>=A.dauer ? "Fertig. Probiere auch die andere Variante aus!" : (t===0&&!A.laeuft?"Bereit. Drücke ▶ Abspielen.":(TX[ph]||"…"));
+}
+
+/* Animation Spur 4: Primärschlüssel */
+function zeichneSchluessel(A){
+  const ctx=A.ctx, W=A.cv.width, H=A.cv.height, t=A.t; dashGrund(ctx,W,H);
+  const nachKdNr=A.variante===1;
+  const D=[["1005","Lena","Hofmann","Regensburg"],["1008","Stefan","Meier","Regensburg"],["1012","Rüdiger","Krause","Regensburg"],["1021","Lukas","Hofmann","Amberg"],["1027","Renate","Krause","Dresden"],["1033","Sabine","Meier","Sinzing"]];
+  const PH=[{a:0,b:2.5,name:"1 · Suchauftrag",farbe:"#FFD23F"},{a:2.5,b:6,name:"2 · Durchsuchen",farbe:"#4CC9F0"},{a:6,b:10,name:"3 · Treffer",farbe:nachKdNr?"#7FE0AE":"#FF6B6B"}];
+  ctx.fillStyle="#fff"; ctx.font="bold 15px system-ui"; ctx.fillText("Suchauftrag:",30,44);
+  ctx.save(); rrect(ctx,140,22,240,34,8); ctx.fillStyle="#12233f"; ctx.fill(); ctx.strokeStyle="#FFD23F"; ctx.lineWidth=2; ctx.stroke(); ctx.restore();
+  ctx.font="bold 18px ui-monospace,monospace"; ctx.fillStyle="#FFD23F"; ctx.fillText(nachKdNr?"KdNr = 1008":"„Meier, S.“",156,46);
+  ctx.font="bold 12px system-ui"; ctx.fillStyle="#9fb0d6"; ["KdNr 🔑","Vorname","Nachname","Ort"].forEach((h,j)=>ctx.fillText(h,60+j*170,92));
+  const treffer=i=> nachKdNr ? D[i][0]==="1008" : (D[i][2]==="Meier" && D[i][1][0]==="S");
+  const scanY = t>=2.5&&t<6 ? 100+((t-2.5)/3.5)*D.length*36 : -1;
+  D.forEach((d,i)=>{ const y=100+i*36, hit=treffer(i)&&t>=6, gescannt=scanY>y;
+    ctx.save(); rrect(ctx,40,y,700,30,6); ctx.fillStyle=hit?(nachKdNr?"rgba(127,224,174,.2)":"rgba(255,107,107,.2)"):"#0b1222"; ctx.fill(); ctx.strokeStyle=hit?(nachKdNr?"#7FE0AE":"#FF6B6B"):(gescannt?"#3d5590":"#2b3a60"); ctx.lineWidth=hit?2.5:1.2; ctx.stroke(); ctx.restore();
+    ctx.font="14px ui-monospace,monospace"; d.forEach((v,j)=>{ ctx.fillStyle=j===0?"#FFD23F":"#dfe7ff"; ctx.fillText(v,60+j*170,y+20); }); });
+  if(scanY>0){ ctx.save(); ctx.shadowColor="#4CC9F0"; ctx.shadowBlur=16; ctx.fillStyle="rgba(76,201,240,.7)"; ctx.fillRect(40,scanY,700,3); ctx.restore(); }
+  if(t>=6.5){ ctx.font="bold 40px system-ui"; ctx.fillStyle=nachKdNr?"#7FE0AE":"#FF6B6B"; ctx.fillText(nachKdNr?"1":"2",800,200); ctx.font="bold 15px system-ui"; ctx.fillText("Treffer",835,200);
+    ctx.font="bold 14px system-ui"; ctx.fillText(nachKdNr?"✓ eindeutig: Stefan Meier":"✗ Wer ist gemeint?",770,235); ctx.fillText(nachKdNr?"":"Stefan oder Sabine?",770,255); }
+  const ph=phasenBand(ctx,PH,t,A.dauer,W,330);
+  const TX=nachKdNr?["Gesucht wird der Kunde mit der KdNr 1008.","Das DBMS durchsucht die Tabelle …","Genau ein Treffer – der Primärschlüssel ist eindeutig."]:["Gesucht wird „Meier, S.“ – so wie in der alten Kartei.","Das DBMS durchsucht die Tabelle …","Zwei Treffer! Mit dem Namen allein weiß niemand, wer gemeint ist."];
+  if(A.statusEl) A.statusEl.textContent = t>=A.dauer ? "Fertig. Probiere auch die andere Variante aus!" : (t===0&&!A.laeuft?"Bereit. Drücke ▶ Abspielen.":(TX[ph]||"…"));
+}
+
 /* Animation Spur 1: Weg der Daten */
 function zeichneWeg(A){
   const ctx=A.ctx, W=A.cv.width, H=A.cv.height, t=A.t; dashGrund(ctx,W,H);
@@ -1119,17 +1286,26 @@ const WERK = [
    "Ergänze ein Feld für eine <b>Kundennummer</b>. Warum, erfährst du in Spur 4."],
   pruef:"Deine Liste hat 13 Felder – die Kundennummer eingerechnet.",
   loesung:"KdNr · Vorname · Nachname · Strasse · HausNr · PLZ · Ort · EMail · KundeSeit · Newsletter · Bestellungen · Umsatz · Offen"},
- {id:"B2", nach:4, titel:"Tabelle im Entwurf anlegen", dauer:"ca. 20 min (nach Spur 3 und 4)",
-  ziel:"Du legst die Tabelle tblKunden mit passenden Datentypen und Primärschlüssel an.",
+ {id:"B2a", nach:3, titel:"Tabelle im Entwurf anlegen", dauer:"ca. 15 min (nach Spur 3)",
+  ziel:"Du legst in deiner Datei Brettspielkontor.accdb die Tabelle tblKunden mit passenden Datentypen an.",
   schritte:[
-   "Öffne <code>Brettspielkontor.accdb</code> und klicke auf <b>Erstellen → Tabellenentwurf</b>.",
-   "Trage diese 13 Feldnamen <b>genau so</b> untereinander in die Spalte <b>Feldname</b> ein: <code>KdNr, Vorname, Nachname, Strasse, HausNr, PLZ, Ort, EMail, KundeSeit, Newsletter, Bestellungen, Umsatz, Offen</code>. Wichtig: Nur wenn die Namen exakt so heißen, klappt in B3 der Import der übrigen Kunden.",
-   "Wähle für jedes Feld in der Spalte <b>Felddatentyp</b> den passenden Datentyp. Denk an Spur 3: Rechnest du damit? Gibt es führende Nullen?",
+   "Öffne deine Datei <code>Brettspielkontor.accdb</code> und klicke auf <b>Erstellen → Tabellenentwurf</b>.",
+   "Trage diese 13 Feldnamen <b>genau so</b> untereinander in die Spalte <b>Feldname</b> ein: <code>KdNr, Vorname, Nachname, Strasse, HausNr, PLZ, Ort, EMail, KundeSeit, Newsletter, Bestellungen, Umsatz, Offen</code>. Wichtig: Nur wenn die Namen exakt so heißen, klappt später der Import der übrigen Kunden.",
+   "Wähle für jedes Feld in der Spalte <b>Felddatentyp</b> den passenden Datentyp. Denk an Spur 3: Rechnest du damit? Gibt es führende Nullen oder Buchstaben?",
    "Klicke auf das Feld <b>PLZ</b> und stelle unten bei <b>Feldgröße</b> den Wert 5 ein.",
-   "Markiere die Zeile <b>KdNr</b> und klicke auf <b>Primärschlüssel</b>. Links erscheint ein Schlüssel-Symbol.",
-   "Speichere die Tabelle mit <b>Strg + S</b> unter dem Namen <code>tblKunden</code>."],
-  pruef:"Im Entwurf stehen 13 Felder. Neben KdNr ist das Schlüssel-Symbol zu sehen.",
-  loesung:"KdNr: Zahl (Primärschlüssel) · Vorname, Nachname, Strasse: Kurzer Text · HausNr: Kurzer Text (wegen „17a“) · PLZ: Kurzer Text, Feldgröße 5 · Ort, EMail: Kurzer Text · KundeSeit: Datum/Uhrzeit · Newsletter: Ja/Nein · Bestellungen: Zahl · Umsatz, Offen: Währung.<br><i>Hinweis:</i> KdNr ist hier „Zahl“ statt „AutoWert“, weil die Kundennummern im Shop schon vergeben sind und wir sie übernehmen."},
+   "Speichere mit <b>Strg + S</b> unter dem Namen <code>tblKunden</code>. Access fragt, ob ein Primärschlüssel erstellt werden soll: Klicke auf <b>Nein</b> – den setzt du selbst nach Spur 4."],
+  pruef:"Im Entwurf von tblKunden stehen 13 Felder. PLZ und HausNr sind Kurzer Text, Umsatz und Offen sind Währung.",
+  loesung:"KdNr: Zahl · Vorname, Nachname, Strasse: Kurzer Text · HausNr: Kurzer Text (wegen „17a“) · PLZ: Kurzer Text, Feldgröße 5 · Ort, EMail: Kurzer Text · KundeSeit: Datum/Uhrzeit · Newsletter: Ja/Nein · Bestellungen: Zahl · Umsatz, Offen: Währung.<br><i>Hinweis:</i> KdNr ist hier „Zahl“ statt „AutoWert“, weil die Kundennummern im Shop schon vergeben sind und wir sie übernehmen."},
+ {id:"B2b", nach:4, titel:"Primärschlüssel setzen und testen", dauer:"ca. 10 min (nach Spur 4)",
+  ziel:"Du machst KdNr zum Primärschlüssel und prüfst, ob Access doppelte Kundennummern wirklich verhindert.",
+  schritte:[
+   "Öffne tblKunden in der <b>Entwurfsansicht</b> (Rechtsklick auf tblKunden → Entwurfsansicht).",
+   "Markiere die Zeile <b>KdNr</b> und klicke auf <b>Primärschlüssel</b>. Links erscheint ein Schlüssel-Symbol. Speichere mit <b>Strg + S</b>.",
+   "Wechsle in die <b>Datenblattansicht</b>. Gib einen Test-Datensatz ein: KdNr <code>1001</code>, Nachname <code>Test</code>.",
+   "Gib darunter einen zweiten Datensatz mit derselben KdNr <code>1001</code> ein und wechsle in die nächste Zeile. Lies die Meldung von Access genau.",
+   "Drücke <b>Esc</b>, um den doppelten Datensatz zu verwerfen. Markiere dann den ersten Test-Datensatz am linken Rand und lösche ihn mit <b>Entf</b>. Die Tabelle muss wieder leer sein!"],
+  pruef:"Neben KdNr steht das Schlüssel-Symbol. Access hat den zweiten Datensatz mit KdNr 1001 abgelehnt. tblKunden ist wieder leer.",
+  loesung:"Access meldet sinngemäß, dass die Änderung nicht gespeichert werden kann, weil der Primärschlüssel doppelte Werte enthalten würde. Genau das ist die Aufgabe des Primärschlüssels: Jede KdNr darf es nur einmal geben."},
  {id:"B3", nach:5, titel:"Formular bauen und Daten erfassen", dauer:"ca. 30 min (Doppelstunde)",
   ziel:"Du erfasst Kunden über ein Formular und importierst den restlichen Datenbestand.",
   schritte:[
@@ -1152,12 +1328,14 @@ const WERK = [
    "Speichere jede Abfrage mit dem angegebenen Namen."],
   abfragen:[
    ["nach Spur 6","qryOffenePosten","KdNr, Vorname, Nachname, Offen","Offen: <code>&gt;0</code> · Sortierung Offen: absteigend","6 Datensätze, oben Lena Hofmann mit 129,95 €"],
-   ["nach Spur 6","qryNewsletter","Vorname, Nachname, EMail, PLZ, Ort, Newsletter","Newsletter: <code>Ja</code> (Anzeigen-Häkchen bei Newsletter entfernen)","22 Datensätze"],
+   ["nach Spur 6","qryNewsletter","Vorname, Nachname, EMail, PLZ, Ort, Newsletter","Newsletter: <code>Ja</code> (Anzeigen-Häkchen bei Newsletter entfernen)","22 Datensätze · Emma Peters dabei, Rüdiger Krause nicht"],
+   ["nach Spur 6","qryBestellungen3","Vorname, Nachname, Bestellungen","Bestellungen: <code>&gt;=3</code>","22 Datensätze · Emma Peters nicht dabei, Rüdiger Krause dabei"],
+   ["nach Spur 6","qryAlteKunden","Vorname, Nachname, KundeSeit","KundeSeit: <code>&lt;#01.01.2023#</code>","22 Datensätze · Emma Peters nicht dabei, Rüdiger Krause dabei"],
    ["nach Spur 7","qryKra","KdNr, Vorname, Nachname, Newsletter","Nachname: <code>Wie \"Kra*\"</code>","4 Datensätze"],
    ["nach Spur 7","qryMeier","Vorname, Nachname, Newsletter","Nachname: <code>Wie \"M??er\"</code> · Vorname: <code>Wie \"S*\"</code> (gleiche Zeile)","2 Datensätze: Stefan und Sabine Meier"],
    ["nach Spur 8","qryKrauseNewsletter","Vorname, Nachname, Newsletter","Nachname: <code>\"Krause\"</code> und Newsletter: <code>Ja</code> in <b>derselben</b> Zeile","0 Datensätze"],
    ["nach Spur 8","qryBetroffeneRegensburg","Vorname, Nachname, Ort, Newsletter","Newsletter: <code>Ja</code> und Ort: <code>\"Regensburg\"</code> · Sortierung Nachname: aufsteigend","8 Datensätze"]],
-  pruef:"Alle sechs Abfragen sind gespeichert, und jede Trefferzahl stimmt mit der Prüfliste überein.",
+  pruef:"Alle acht Abfragen sind gespeichert, und jede Trefferzahl stimmt mit der Prüfliste überein. Du kannst begründen, welche der drei Abfragen mit 22 Treffern die Beute erzeugt hat.",
   loesung:null},
  {id:"B5", nach:9, titel:"Bericht erstellen", dauer:"ca. 15 min",
   ziel:"Du erstellst die druckfertige Liste der Betroffenen für die Datenschutzmeldung.",
@@ -1188,7 +1366,16 @@ const ERSTE5 = [
  [1004,"Clara","Fuchs","Gartenstraße","23","80331","München","clara.fuchs@postfach24.de","30.11.2020","Ja",9,"421,15 €","0,00 €"],
  [1005,"Lena","Hofmann","Schillerstraße","2","93053","Regensburg","lena.hofmann@netzpost.de","08.01.2022","Nein",3,"214,90 €","129,95 €"]];
 const WERK_FELDER=["KdNr","Vorname","Nachname","Strasse","HausNr","PLZ","Ort","EMail","KundeSeit","Newsletter","Bestellungen","Umsatz","Offen"];
-function werkFuerSpur(n){ return WERK.find(w=>w.nach===n) || (n>=6&&n<=8 ? WERK.find(w=>w.id==="B4") : n===3 ? WERK.find(w=>w.id==="B2") : null); }
+function werkFuerSpur(n){ return WERK.find(w=>w.nach===n) || (n>=6&&n<=8 ? WERK.find(w=>w.id==="B4") : null); }
+function werkAuftragHTML(w){
+  const kurz = w.id==="B4" ? `<p style="margin:6px 0">Baue in Access die Abfragen dieser Spur nach und vergleiche die Trefferzahlen. Die Prüfliste steht in der Werkstatt.</p>`
+    : `<ol class="werkSchritte">${w.schritte.map(s=>`<li>${s}</li>`).join("")}</ol>${w.tabelle?`<p class="klein">Die Daten der ersten fünf Kunden findest du in der Werkstatt.</p>`:""}`;
+  return `<div class="werkHinweis" data-werk="${w.id}"><div class="werkKopf"><span class="werkId" style="width:44px;height:44px;font-size:15px">${w.id}</span><div><b>🛠 Access-Auftrag für alle: ${w.titel}</b><div class="werkNach">${w.dauer} · in deiner Datei Brettspielkontor.accdb</div></div>
+    <label class="werkOk"><input type="checkbox" data-w="${w.id}"> erledigt</label></div>${kurz}
+    <div class="werkPruef">✅ <b>Prüfe dich:</b> ${w.pruef}</div>${w.loesung?`<details class="werkLsg"><summary>Lösung anzeigen</summary><p>${w.loesung}</p></details>`:""}
+    <p class="klein" style="margin:8px 0 0"><a href="#">Zur Access-Werkstatt mit allen Bauabschnitten →</a></p></div>`;
+}
+document.addEventListener("change",e=>{ const cb=e.target.closest("input[data-w]"); if(!cb) return; S.werk[cb.dataset.w]=cb.checked; merken(); aktualisiereWerkstatt(); aktualisiereGuide(); });
 function baueWerkstatt(){
   const p=document.createElement("section"); p.className="seite"; p.id="p-werkstatt";
   p.innerHTML=`<div class="skopf" style="min-height:0"><div class="stempel">${FALL.kurz}</div><span class="plakette" style="margin:0">🛠 ACCESS-WERKSTATT</span>
@@ -1201,7 +1388,7 @@ function baueWerkstatt(){
   </div>
   ${WERK.map(w=>`
   <div class="karte werk" id="werk-${w.id}">
-    <div class="werkKopf"><span class="werkId">${w.id}</span><div><h2 style="margin:0">${w.titel}</h2><div class="werkNach">📍 nach Spur ${w.nach===4?"3 und 4":w.nach===8?"6, 7 und 8":w.nach} · ${w.dauer}</div></div>
+    <div class="werkKopf"><span class="werkId">${w.id}</span><div><h2 style="margin:0">${w.titel}</h2><div class="werkNach">📍 nach Spur ${w.nach===8?"6, 7 und 8":w.nach} · ${w.dauer}</div></div>
       <label class="werkOk"><input type="checkbox" data-w="${w.id}"> erledigt</label></div>
     <div class="ziel" style="margin:10px 0">🎯 ${w.ziel}</div>
     <ol class="werkSchritte">${w.schritte.map(s=>`<li>${s}</li>`).join("")}</ol>
@@ -1216,7 +1403,6 @@ function baueWerkstatt(){
     <ul><li>eine Tabelle mit mindestens 8 atomaren Feldern, passenden Datentypen und Primärschlüssel</li><li>ein Formular und mindestens 10 Datensätze</li><li>zwei Abfragen, davon eine mit Platzhalter oder UND/ODER</li><li>ein Bericht</li></ul>
   </div>`;
   $("#main").appendChild(p);
-  $$('input[data-w]',p).forEach(cb=>cb.onchange=()=>{ S.werk[cb.dataset.w]=cb.checked; merken(); aktualisiereWerkstatt(); });
   $("#xlsxBtn",p).onclick=ladeXlsx;
 }
 function aktualisiereWerkstatt(){
@@ -1272,7 +1458,7 @@ function ladeDialog(){
   <div class="btnrow" style="margin-top:10px"><button class="btn acc" id="ladeOk">Laden</button><button class="btn hell" id="dlgZu">Abbrechen</button></div>`);
   $("#dlgZu").onclick=dialogZu;
   $("#ladeDatei").onchange=e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ $("#ladeCode").value=r.result; }; r.readAsText(f); };
-  $("#ladeOk").onclick=()=>{ try{ const neu=ausCode($("#ladeCode").value); if(!neu||typeof neu!=="object"||!("done" in neu)) throw 0; S=Object.assign(neuerStand(),neu); merken(); dialogZu(); allesAktualisieren(); zeige(S.seite||"home"); toast("Spielstand geladen."); }catch(e){ $("#ladeFehler").textContent="Das ist kein gültiger Spielstand."; } };
+  $("#ladeOk").onclick=()=>{ try{ const neu=ausCode($("#ladeCode").value); if(!neu||typeof neu!=="object"||!("done" in neu)) throw 0; S=Object.assign(neuerStand(),neu); migriere(); merken(); dialogZu(); allesAktualisieren(); zeige(S.seite||"home"); toast("Spielstand geladen."); }catch(e){ $("#ladeFehler").textContent="Das ist kein gültiger Spielstand."; } };
 }
 $("#saveBtn").onclick=sichern;
 
